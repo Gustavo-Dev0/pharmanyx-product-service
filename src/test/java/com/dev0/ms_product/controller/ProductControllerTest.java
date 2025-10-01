@@ -1,0 +1,201 @@
+package com.dev0.ms_product.controller;
+
+import com.dev0.ms_product.dto.ProductCreateDTO;
+import com.dev0.ms_product.dto.ProductDTO;
+import com.dev0.ms_product.exception.ProductNotFoundException;
+import com.dev0.ms_product.helper.ProductHelper;
+import com.dev0.ms_product.service.ProductService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.Collections;
+import java.util.List;
+
+import static org.hamcrest.Matchers.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(ProductController.class)
+@DisplayName("Product Controller Tests")
+class ProductControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @MockBean
+    private ProductService productService;
+
+    @Nested
+    @DisplayName("GET /products")
+    class GetAllProducts {
+        
+        @Test
+        @DisplayName("Should return all products with 200 OK")
+        void shouldReturnAllProducts() throws Exception {
+            List<ProductDTO> products = List.of(ProductHelper.createProductDTO());
+            when(productService.getAllProducts()).thenReturn(products);
+
+            mockMvc.perform(get("/products")
+                            .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(jsonPath("$", hasSize(1)))
+                    .andExpect(jsonPath("$[0].id", is(1)))
+                    .andExpect(jsonPath("$[0].name", is("Aspirin")))
+                    .andExpect(jsonPath("$[0].code", is("P001")));
+
+            verify(productService).getAllProducts();
+        }
+
+        @Test
+        @DisplayName("Should return empty list when no products exist")
+        void shouldReturnEmptyList() throws Exception {
+            when(productService.getAllProducts()).thenReturn(Collections.emptyList());
+
+            mockMvc.perform(get("/products"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(0)));
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /products/{id}")
+    class GetProductById {
+        
+        @Test
+        @DisplayName("Should return product when exists")
+        void shouldReturnProductWhenExists() throws Exception {
+            ProductDTO product = ProductHelper.createProductDTO();
+            when(productService.getProduct(1L)).thenReturn(product);
+
+            mockMvc.perform(get("/products/{id}", 1L)
+                            .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id", is(1)))
+                    .andExpect(jsonPath("$.name", is("Aspirin")))
+                    .andExpect(jsonPath("$.code", is("P001")));
+        }
+
+        @Test
+        @DisplayName("Should return 404 when product not found")
+        void shouldReturn404WhenNotFound() throws Exception {
+            when(productService.getProduct(99L))
+                    .thenThrow(new ProductNotFoundException(99L));
+
+            mockMvc.perform(get("/products/{id}", 99L))
+                    .andExpect(status().isNotFound());
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /products/search/{name}")
+    class SearchProductsByName {
+        
+        @Test
+        @DisplayName("Should return matching products")
+        void shouldReturnMatchingProducts() throws Exception {
+            List<ProductDTO> products = List.of(ProductHelper.createProductDTO());
+            when(productService.getProductsByName("Aspirin")).thenReturn(products);
+
+            mockMvc.perform(get("/products/search/{name}", "Aspirin"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(1)))
+                    .andExpect(jsonPath("$[0].name", is("Aspirin")));
+        }
+
+        @Test
+        @DisplayName("Should return empty list when no matches")
+        void shouldReturnEmptyListWhenNoMatches() throws Exception {
+            when(productService.getProductsByName("NonExistent"))
+                    .thenReturn(Collections.emptyList());
+
+            mockMvc.perform(get("/products/search/{name}", "NonExistent"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$", hasSize(0)));
+        }
+    }
+
+    @Nested
+    @DisplayName("POST /products")
+    class CreateProduct {
+        
+        @Test
+        @DisplayName("Should create product with valid data")
+        void shouldCreateProductWithValidData() throws Exception {
+            ProductCreateDTO createDTO = ProductHelper.createProductCreateDTO();
+            ProductDTO createdProduct = ProductHelper.createProductDTO();
+            
+            when(productService.saveProduct(any(ProductCreateDTO.class)))
+                    .thenReturn(createdProduct);
+
+            mockMvc.perform(post("/products")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(createDTO)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.id", is(1)))
+                    .andExpect(jsonPath("$.name", is("Aspirin")))
+                    .andExpect(jsonPath("$.code", is("P001")));
+
+            verify(productService).saveProduct(any(ProductCreateDTO.class));
+        }
+
+        @Test
+        @DisplayName("Should return 400 when validation fails")
+        void shouldReturn400WhenValidationFails() throws Exception {
+            ProductCreateDTO invalidDTO = ProductCreateDTO.builder().build(); // Sin datos requeridos
+
+            mockMvc.perform(post("/products")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(invalidDTO)))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Nested
+    @DisplayName("PUT /products/{id}")
+    class UpdateProduct {
+        
+        @Test
+        @DisplayName("Should update existing product")
+        void shouldUpdateExistingProduct() throws Exception {
+            ProductDTO updateDTO = ProductHelper.createProductDTO();
+            when(productService.updateProduct(any(ProductDTO.class), eq(1L)))
+                    .thenReturn(updateDTO);
+
+            mockMvc.perform(put("/products/{id}", 1L)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(updateDTO)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id", is(1)))
+                    .andExpect(jsonPath("$.name", is("Aspirin")));
+        }
+
+        @Test
+        @DisplayName("Should return 404 when product not found")
+        void shouldReturn404WhenNotFound() throws Exception {
+            ProductDTO updateDTO = ProductHelper.createProductDTO();
+            when(productService.updateProduct(any(ProductDTO.class), eq(99L)))
+                    .thenThrow(new ProductNotFoundException(99L));
+
+            mockMvc.perform(put("/products/{id}", 99L)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(updateDTO)))
+                    .andExpect(status().isNotFound());
+        }
+    }
+
+}
