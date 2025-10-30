@@ -27,7 +27,7 @@ import lombok.Setter;
 @EntityListeners(AuditingEntityListener.class)
 @Table(name = "products", schema = "public")
 public class Product {
-	
+
 	@Id
 	@GeneratedValue(strategy = GenerationType.AUTO)
 	@Column(name = "product_id")
@@ -39,15 +39,15 @@ public class Product {
 	private BigDecimal purchasePrice;
 	private Boolean requiresPrescription;
 	private String status;
-	
+
 	@OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<ProductPresentation> presentations = new ArrayList<>();
-	
+
 	@CreatedDate
 	@Column(updatable = false)
 	private LocalDateTime createdAt;
-	
+
 	@LastModifiedDate
 	private LocalDateTime updatedAt;
-	
+
 }

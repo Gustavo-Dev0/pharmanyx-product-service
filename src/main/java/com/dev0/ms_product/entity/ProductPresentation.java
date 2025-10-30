@@ -26,8 +26,9 @@ public class ProductPresentation {
 	@JoinColumn(name = "product_id", nullable = false)
 	private Product product;
 	private String description;
+	private String type;
 	private Integer conversionFactor;
 	private BigDecimal salePrice;
-	private Boolean status;
-	
+	private Boolean allowsSale;
+
 }

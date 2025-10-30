@@ -25,6 +25,17 @@ public class GlobalExceptionHandler {
         		.status(HttpStatus.NOT_FOUND)
         		.body(error);
     }
+	
+	@ExceptionHandler(ProductAlreadyExistsException.class)
+		public ResponseEntity<ErrorResponse> handleProductAlreadyExists(ProductAlreadyExistsException ex) {
+		ErrorResponse error = new ErrorResponse(
+			ex.getErrorCode(),
+			ex.getMessage()
+		);
+		return ResponseEntity
+				.status(HttpStatus.CONFLICT)
+				.body(error);
+	}
     
     /*@ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusinessException(BusinessException ex) {

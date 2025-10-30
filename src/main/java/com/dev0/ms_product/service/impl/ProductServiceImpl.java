@@ -1,12 +1,16 @@
 package com.dev0.ms_product.service.impl;
 
 import java.util.List;
+import java.util.Objects;
+import org.slf4j.Logger;
 
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import com.dev0.ms_product.dto.ProductCreateDTO;
 import com.dev0.ms_product.dto.ProductDTO;
 import com.dev0.ms_product.entity.Product;
+import com.dev0.ms_product.exception.ProductAlreadyExistsException;
 import com.dev0.ms_product.exception.ProductNotFoundException;
 import com.dev0.ms_product.mapper.ProductMapper;
 import com.dev0.ms_product.repository.ProductRepository;
@@ -14,6 +18,8 @@ import com.dev0.ms_product.service.ProductService;
 
 @Service
 public class ProductServiceImpl implements ProductService {
+	
+	private static final Logger log = LoggerFactory.getLogger(ProductServiceImpl.class);
 
 	private final ProductRepository _productRepository;
 	private final ProductMapper _productMapper;
@@ -25,10 +31,40 @@ public class ProductServiceImpl implements ProductService {
 	
 	@Override
 	public ProductDTO saveProduct(ProductCreateDTO dto) {
-		Product productToSave = _productMapper.productCreateDTOToProduct(dto);
-		Product productSaved = _productRepository.save(productToSave);
 		
-		return _productMapper.productToProductDTO(productSaved);
+		if (dto == null) {
+		    throw new IllegalArgumentException("ProductCreateDTO no puede ser nulo");
+		}
+		
+		log.info("Iniciando guardado de producto: {}", dto.code());
+		log.info("Detalles del producto a guardar: {}", dto.presentations().toString());
+		
+		Product productToSave = _productMapper.productCreateDTOToProduct(dto);
+		
+		try {
+			if (productExists(productToSave)) {
+	            log.warn("Intento de guardar producto duplicado: {}", dto.code());
+	            throw new ProductAlreadyExistsException("El producto ya existe en la BD");
+	        }
+			
+			productToSave.getPresentations().forEach(presentation -> {
+				presentation.setProduct(productToSave);
+			});
+			
+			Product productSaved = _productRepository.save(productToSave);
+			
+			log.info("Producto guardado exitosamente. ID: {}, Nombre: {}", 
+	                 productSaved.getId(), productSaved.getCode());
+			
+			return _productMapper.productToProductDTO(productSaved);
+			
+		} catch (ProductAlreadyExistsException pae) {
+			throw pae;
+		} catch (Exception e) {
+			log.error("Error al guardar el producto: {}", e.getMessage());
+			throw e;
+		}
+		
 	}
 
 	@Override
@@ -41,6 +77,10 @@ public class ProductServiceImpl implements ProductService {
 
 	@Override
 	public ProductDTO updateProduct(ProductDTO dto, Long id) throws Exception {
+		
+		if (dto == null) {
+		    throw new IllegalArgumentException("ProductDTO no puede ser nulo");
+		}
 		
 		Product productToUpdate = _productRepository.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
 		productToUpdate.setName(dto.name());
@@ -74,9 +114,18 @@ public class ProductServiceImpl implements ProductService {
 		
 		return _productRepository.existsById(id);
 	}
+	
+	private boolean productExists(Product product) {
+	    return _productRepository.existsByCode(product.getCode());
+	}
 
 	@Override
 	public List<ProductDTO> getProductsByName(String name) {
+		
+		if (name == null || name.trim().isEmpty()) {
+			throw new IllegalArgumentException("El nombre del producto no puede ser nulo o vacío");
+		}
+		
 		return _productRepository.findByNameContainingIgnoreCase(name).stream()
 				.map(_productMapper::productToProductDTO)
 				.toList();
