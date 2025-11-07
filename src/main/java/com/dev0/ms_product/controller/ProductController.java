@@ -5,22 +5,17 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.CrossOrigin;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import com.dev0.ms_product.dto.ProductCreateDTO;
 import com.dev0.ms_product.dto.ProductDTO;
 import com.dev0.ms_product.service.ProductService;
 
 import jakarta.validation.Valid;
 
-@CrossOrigin(origins = "http://localhost:4200")
+@CrossOrigin(origins = {"http://localhost:4200", "http://localhost:9876"})
 @RestController
 @RequestMapping(path = "/products")
 public class ProductController {
@@ -32,8 +27,12 @@ public class ProductController {
 	}
 	
 	@GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<List<ProductDTO>> getAllProducts(){
-		List<ProductDTO> products = _productService.getAllProducts();
+	public ResponseEntity<Page<ProductDTO>> getAllProducts(@RequestParam(defaultValue = "0") int page,
+                                                           @RequestParam(defaultValue = "10") int size,
+                                                           @RequestParam(defaultValue = "id") String sortBy,
+                                                           @RequestParam(defaultValue = "asc") String direction,
+                                                           @RequestParam(defaultValue = "") String query){
+		Page<ProductDTO> products = _productService.getAllProducts(page, size, sortBy, direction, query);
 		return ResponseEntity.ok(products);
 	}
 	

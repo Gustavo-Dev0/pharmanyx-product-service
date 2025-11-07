@@ -14,7 +14,7 @@ public record ProductDTO (
 		String sanitaryRegistration,
 		BigDecimal purchasePrice,
 		Boolean requiresPrescription,
-		//String status,
+		String status,
 		List<ProductPresentationDTO> presentations
 		//LocalDateTime createdAt,
 		//LocalDateTime updatedAt

@@ -20,6 +20,11 @@ import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import com.dev0.ms_product.dto.ProductCreateDTO;
 import com.dev0.ms_product.dto.ProductDTO;
@@ -215,46 +220,55 @@ public class ProductServiceTest {
     class GetAllProductsTests {
 
         @Test
-        @DisplayName("Debe retornar lista de productos")
-        void shouldReturnListOfDTOs() {
-            when(productRepository.findAll()).thenReturn(List.of(product));
+        @DisplayName("Debe retornar página de productos")
+        void shouldReturnPageOfDTOs() {
+            Pageable pageable = PageRequest.of(0, 10, Sort.by("id"));
+            Page<Product> productPage = new PageImpl<>(List.of(product), pageable, 1);
+            
+            when(productRepository.findAll(pageable)).thenReturn(productPage);
             when(productMapper.productToProductDTO(product)).thenReturn(productDTO);
 
-            List<ProductDTO> result = productService.getAllProducts();
+            Page<ProductDTO> result = productService.getAllProducts(0, 10, "id", "asc", "");
 
             assertNotNull(result);
-            assertEquals(1, result.size());
-            assertEquals(productDTO.id(), result.get(0).id());
-            verify(productRepository).findAll();
+            assertEquals(1, result.getTotalElements());
+            assertEquals(productDTO.id(), result.getContent().getFirst().id());
+            verify(productRepository).findAll(pageable);
         }
 
         @Test
-        @DisplayName("Debe retornar lista vacía cuando no hay productos")
-        void whenEmpty_shouldReturnEmptyList() {
-            when(productRepository.findAll()).thenReturn(Collections.emptyList());
+        @DisplayName("Debe retornar página vacía cuando no hay productos")
+        void whenEmpty_shouldReturnEmptyPage() {
+            Pageable pageable = PageRequest.of(0, 10, Sort.by("id"));
+            Page<Product> emptyPage = new PageImpl<>(Collections.emptyList(), pageable, 0);
 
-            List<ProductDTO> result = productService.getAllProducts();
+            when(productRepository.findAll(pageable)).thenReturn(emptyPage);
+
+            Page<ProductDTO> result = productService.getAllProducts(0, 10, "id", "asc", "");
 
             assertNotNull(result);
             assertTrue(result.isEmpty());
-            verify(productRepository).findAll();
+            verify(productRepository).findAll(pageable);
         }
 
         @Test
-        @DisplayName("Debe retornar múltiples productos")
-        void withMultipleProducts_shouldReturnAll() {
+        @DisplayName("Debe retornar múltiples productos en la página")
+        void withMultipleProducts_shouldReturnAllInPage() {
             Product product2 = mapToProduct(ProductHelper.createProductDTO());
             product2.setId(2L);
             ProductDTO productDTO2 = ProductHelper.createProductDTO();
+            
+            Pageable pageable = PageRequest.of(0, 10, Sort.by("id"));
+            Page<Product> productPage = new PageImpl<>(List.of(product, product2), pageable, 2);
 
-            when(productRepository.findAll()).thenReturn(List.of(product, product2));
+            when(productRepository.findAll(pageable)).thenReturn(productPage);
             when(productMapper.productToProductDTO(product)).thenReturn(productDTO);
             when(productMapper.productToProductDTO(product2)).thenReturn(productDTO2);
 
-            List<ProductDTO> result = productService.getAllProducts();
+            Page<ProductDTO> result = productService.getAllProducts(0, 10, "id", "asc", "");
 
-            assertEquals(2, result.size());
-            verify(productRepository).findAll();
+            assertEquals(2, result.getTotalElements());
+            verify(productRepository).findAll(pageable);
             verify(productMapper, times(2)).productToProductDTO(any());
         }
     }
@@ -300,7 +314,7 @@ public class ProductServiceTest {
             List<ProductDTO> result = productService.getProductsByName("Aspirin");
 
             assertEquals(1, result.size());
-            assertEquals(productDTO.name(), result.get(0).name());
+            assertEquals(productDTO.name(), result.getFirst().name());
             verify(productRepository).findByNameContainingIgnoreCase("Aspirin");
         }
 

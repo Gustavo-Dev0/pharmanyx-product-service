@@ -55,6 +55,7 @@ public class ProductMapperTest {
             "SR-456",
             BigDecimal.valueOf(10.5),
             Boolean.FALSE,
+            "Active",
             List.of()
         );
 

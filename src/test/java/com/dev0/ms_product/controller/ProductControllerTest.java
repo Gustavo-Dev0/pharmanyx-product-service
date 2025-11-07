@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -47,28 +49,62 @@ class ProductControllerTest {
         @DisplayName("Should return all products with 200 OK")
         void shouldReturnAllProducts() throws Exception {
             List<ProductDTO> products = List.of(ProductHelper.createProductDTO());
-            when(productService.getAllProducts()).thenReturn(products);
+            Page<ProductDTO> page = new PageImpl<>(products);
+            when(productService.getAllProducts(0, 10, "id", "asc", "")).thenReturn(page);
 
             mockMvc.perform(get("/products")
+                            .param("page", "0")
+                            .param("size", "10")
+                            .param("sortBy", "id")
+                            .param("direction", "asc")
+                            .param("query", "")
                             .accept(MediaType.APPLICATION_JSON))
                     .andExpect(status().isOk())
                     .andExpect(content().contentType(MediaType.APPLICATION_JSON))
-                    .andExpect(jsonPath("$", hasSize(1)))
-                    .andExpect(jsonPath("$[0].id", is(1)))
-                    .andExpect(jsonPath("$[0].name", is("Aspirin")))
-                    .andExpect(jsonPath("$[0].code", is("P001")));
+                    .andExpect(jsonPath("$.content", hasSize(1)))
+                    .andExpect(jsonPath("$.content[0].id", is(1)))
+                    .andExpect(jsonPath("$.content[0].name", is("Aspirin")))
+                    .andExpect(jsonPath("$.content[0].code", is("P001")));
 
-            verify(productService).getAllProducts();
+            verify(productService).getAllProducts(0, 10, "id", "asc", "");
         }
 
         @Test
         @DisplayName("Should return empty list when no products exist")
         void shouldReturnEmptyList() throws Exception {
-            when(productService.getAllProducts()).thenReturn(Collections.emptyList());
+            Page<ProductDTO> emptyPage = new PageImpl<>(Collections.emptyList());
+            when(productService.getAllProducts(0, 10, "id", "asc", "")).thenReturn(emptyPage);
 
-            mockMvc.perform(get("/products"))
+            mockMvc.perform(get("/products")
+                            .param("page", "0")
+                            .param("size", "10")
+                            .param("sortBy", "id")
+                            .param("direction", "asc")
+                            .param("query", ""))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$", hasSize(0)));
+                    .andExpect(jsonPath("$.content", hasSize(0)));
+        }
+
+        @Test
+        @DisplayName("Should return filtered products when query is provided")
+        void shouldReturnFilteredProducts() throws Exception {
+            List<ProductDTO> products = List.of(ProductHelper.createProductDTO());
+            Page<ProductDTO> page = new PageImpl<>(products);
+            when(productService.getAllProducts(0, 10, "id", "asc", "Aspirin")).thenReturn(page);
+
+            mockMvc.perform(get("/products")
+                            .param("page", "0")
+                            .param("size", "10")
+                            .param("sortBy", "id")
+                            .param("direction", "asc")
+                            .param("query", "Aspirin")
+                            .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                    .andExpect(jsonPath("$.content", hasSize(1)))
+                    .andExpect(jsonPath("$.content[0].name", is("Aspirin")));
+
+            verify(productService).getAllProducts(0, 10, "id", "asc", "Aspirin");
         }
     }
 

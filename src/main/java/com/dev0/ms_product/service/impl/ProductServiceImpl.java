@@ -1,10 +1,16 @@
 package com.dev0.ms_product.service.impl;
 
 import java.util.List;
-import java.util.Objects;
+
+import com.dev0.ms_product.repository.specification.ProductSpecifications;
 import org.slf4j.Logger;
 
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import com.dev0.ms_product.dto.ProductCreateDTO;
@@ -44,7 +50,7 @@ public class ProductServiceImpl implements ProductService {
 		try {
 			if (productExists(productToSave)) {
 	            log.warn("Intento de guardar producto duplicado: {}", dto.code());
-	            throw new ProductAlreadyExistsException("El producto ya existe en la BD");
+	            throw new ProductAlreadyExistsException(dto.code());
 	        }
 			
 			productToSave.getPresentations().forEach(presentation -> {
@@ -91,11 +97,11 @@ public class ProductServiceImpl implements ProductService {
 	}
 
 	@Override
-	public List<ProductDTO> getAllProducts() {
-
-		return _productRepository.findAll().stream()
-				.map(_productMapper::productToProductDTO)
-				.toList();
+	public Page<ProductDTO> getAllProducts(int page, int size, String sortBy, String direction, String query) {
+		Sort sort = Sort.by(Sort.Direction.fromString(direction), sortBy);
+        Specification<Product> spec = ProductSpecifications.withQuery(query);
+		Pageable pageable = PageRequest.of(page, size, sort);
+		return _productRepository.findAll(spec, pageable).map(_productMapper::productToProductDTO);
 	}
 
 	/*@Override
